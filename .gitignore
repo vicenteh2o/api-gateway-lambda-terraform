@@ -1,3 +1,6 @@
+# Archives
+*.zip
+
 # Terraform
 .terraform/
 .terraform.lock.hcl
