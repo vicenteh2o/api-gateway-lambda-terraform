@@ -31,7 +31,40 @@ resource "aws_lambda_function" "python_env_lambda" {
     }
 }
 
-#2 Create API Gateway
-resource "aws_api_gateway_rest_api" "api_gateway" {
-    name = "LambdaApiGateway"
+#2 Create API Gateway (HTTP API - API Gateway v2)
+resource "aws_apigatewayv2_api" "api_gateway" {
+    name          = "http_lambda_api"
+    protocol_type = "HTTP"
+    description = "API Gateway for Lambda function"
+}
+
+resource "aws_apigatewayv2_integration" "lambda_integration" {
+    api_id                 = aws_apigatewayv2_api.api_gateway.id
+    integration_type       = "AWS_PROXY"
+    integration_uri        = aws_lambda_function.python_env_lambda.invoke_arn
+    payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "default_route" {
+    api_id    = aws_apigatewayv2_api.api_gateway.id
+    route_key = "GET /example"
+    target    = "integrations/${aws_apigatewayv2_integration.lambda_integration.id}"
+}
+
+resource "aws_apigatewayv2_stage" "default_stage" {
+    api_id      = aws_apigatewayv2_api.api_gateway.id
+    name        = "$default"
+    auto_deploy = true
+}
+
+resource "aws_lambda_permission" "api_gateway_invoke" {
+    statement_id  = "AllowAPIGatewayInvoke"
+    action        = "lambda:InvokeFunction"
+    function_name = aws_lambda_function.python_env_lambda.function_name
+    principal     = "apigateway.amazonaws.com"
+    source_arn    = "${aws_apigatewayv2_api.api_gateway.execution_arn}/*/*"
+}
+
+output "api_gateway_url" {
+    value = aws_apigatewayv2_stage.default_stage.invoke_url
 }
